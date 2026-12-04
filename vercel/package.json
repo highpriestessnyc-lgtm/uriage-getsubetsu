@@ -1,0 +1,1 @@
+{"dependencies":{"@neondatabase/serverless":"^0.10.4"},"description":"売上月別入力（九州建物管理サービス）Vercel同期版","engines":{"node":">=18"},"name":"uriage-vercel","private":true,"scripts":{"dev":"node dev-server.js","verify":"node scripts/verify.mjs"},"version":"1.0.0"}
