@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>売上月別入力 | 九州建物管理サービス</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:"Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif; background:#e8e6e1; color:#111; }
+  header.appbar { background:#222; color:#fff; padding:10px 14px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  header.appbar h1 { font-size:17px; margin:0; font-weight:700; }
+  header.appbar .sub { font-size:11px; opacity:.75; }
+  .controls { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .controls select, .controls button, .controls input[type="text"] { font-size:14px; padding:7px 10px; border-radius:6px; border:1px solid #999; background:#fff; }
+  .controls button { cursor:pointer; }
+  .controls button.primary { background:#111; color:#fff; border-color:#111; font-weight:700; }
+  nav.tabs { display:flex; flex-wrap:wrap; gap:6px; padding:10px 14px 0; }
+  nav.tabs button { font-size:14px; padding:8px 14px; border:1px solid #888; background:#f5f3ef; border-radius:8px 8px 0 0; cursor:pointer; }
+  nav.tabs button.active { background:#fff; font-weight:700; border-bottom:1px solid #fff; }
+  main { padding:0 14px 30px; }
+  /* ---- paper sheet (A4 landscape) ---- */
+  .sheet { background:#fff; width:297mm; max-width:100%; min-height:190mm; margin:0 auto; padding:12mm 10mm; box-shadow:0 2px 10px rgba(0,0,0,.25); overflow-x:auto; }
+  .sheet-head { display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:6px; }
+  .sheet-head .dept { font-size:20px; font-weight:700; letter-spacing:.1em; }
+  .sheet-head .ym { font-size:17px; font-weight:700; }
+  .sheet-head .company { font-size:12px; }
+  table.ledger { border-collapse:collapse; width:100%; font-size:12.5px; }
+  table.ledger th, table.ledger td { border:1px solid #111; padding:3px 5px; vertical-align:middle; }
+  table.ledger th { background:#fff; font-weight:700; text-align:center; }
+  table.ledger .num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  table.ledger .ctr { text-align:center; }
+  table.ledger tr.total-row td { border-top:3px double #111; font-weight:700; }
+  table.ledger tr.grand-row td { border:3px solid #111; font-weight:700; font-size:15px; }
+  table.ledger tr.subtotal-row td { font-weight:700; background:#f2f2f2; }
+  table.ledger tr.loss-row td { background:#ffd9d9; }
+  table.ledger input[type="text"], table.ledger input[type="number"] { width:100%; border:none; background:transparent; font:inherit; padding:1px 2px; }
+  table.ledger input:focus { outline:2px solid #2b6cb0; background:#eef6ff; }
+  table.ledger input.num-in { text-align:right; }
+  .rowbtns { white-space:nowrap; }
+  .rowbtns button, .chip, .mini-btn { font-size:11px; padding:3px 8px; border:1px solid #777; border-radius:20px; background:#fff; cursor:pointer; margin:1px; }
+  .chip.on { background:#111; color:#fff; }
+  .mini-btn.danger { color:#b00; border-color:#b00; }
+  .toolbar { width:297mm; max-width:100%; margin:10px auto; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .toolbar button { font-size:13px; padding:7px 12px; border-radius:6px; border:1px solid #777; background:#fff; cursor:pointer; }
+  .note { font-size:12px; color:#444; width:297mm; max-width:100%; margin:6px auto; }
+  .warnbox { width:297mm; max-width:100%; margin:10px auto; background:#fff8e1; border:1.5px solid #d9a400; border-radius:8px; padding:10px 14px; font-size:13px; }
+  .warnbox b { color:#8a6d00; }
+  .haiki-head { width:297mm; max-width:100%; margin:10px auto; background:#fff; border:2px solid #111; padding:10px 14px; font-size:15px; display:flex; flex-wrap:wrap; gap:18px; }
+  .subtabs { width:297mm; max-width:100%; margin:8px auto; display:flex; flex-wrap:wrap; gap:5px; }
+  .subtabs button { font-size:12.5px; padding:6px 10px; border:1px solid #888; background:#f5f3ef; border-radius:6px; cursor:pointer; }
+  .subtabs button.active { background:#111; color:#fff; font-weight:700; }
+  .photo-flex { display:flex; gap:12px; width:297mm; max-width:100%; margin:0 auto; align-items:flex-start; }
+  .photo-panel { flex:0 0 38%; background:#fff; border:1px solid #999; padding:8px; }
+  .photo-panel img { width:100%; }
+  .photo-flex .sheet { margin:0; flex:1; }
+  .hidden { display:none !important; }
+  .loss-list td.neg { color:#b00; font-weight:700; }
+  @media print {
+    @page { size:A4 landscape; margin:10mm; }
+    header.appbar, nav.tabs, .toolbar, .no-print, .warnbox { display:none !important; }
+    body { background:#fff; }
+    main { padding:0; }
+    .sheet { box-shadow:none; width:auto; min-height:0; padding:0; }
+    table.ledger thead { display:table-header-group; }
+    table.ledger input { border:none !important; }
+    .photo-panel { display:none !important; }
+  }
+</style>
+</head>
+<body>
+<header class="appbar">
+  <div>
+    <h1>売上月別入力</h1>
+    <div class="sub">九州建物管理サービス ／ データはこの端末（ブラウザ）に保存されます。別のPCへは「データ」タブのバックアップ書き出し→読み込みで移せます。</div>
+  </div>
+  <div class="controls">
+    <button id="prevMonth" title="前月">◀</button>
+    <select id="monthSelect"></select>
+    <button id="nextMonth" title="翌月">▶</button>
+    <button id="newMonth">＋ 新しい月</button>
+    <button id="copyPrev" class="primary">前月をコピー</button>
+    <button id="printBtn">印刷（A4横）</button>
+  </div>
+</header>
+<nav class="tabs" id="tabs"></nav>
+<main id="main"></main>
+
+<script>
+"use strict";
+/* ============ 基本定義 ============ */
+var CATS = [
+  {key:"kokyo",  name:"公共機関受託業務", short:"公共機関"},
+  {key:"keibi",  name:"警備",             short:"警備"},
+  {key:"seiso",  name:"清掃",             short:"清掃"},
+  {key:"haiki",  name:"廃棄事業部",       short:"廃棄"},
+  {key:"eisei",  name:"衛生設備",         short:"衛生設備"},
+  {key:"teiki",  name:"定期清掃",         short:"定期清掃"},
+  {key:"shunko", name:"竣工清掃",         short:"竣工清掃"}
+];
+var PREV_SEED = {kokyo:4419366, keibi:4808832, seiso:2551255, haiki:10738342, eisei:133430, teiki:19264792, shunko:7296300};
+var LS_KEY = "uriage-getsubetsu-v1";
+var uid = 1;
+function nid(){ return "r" + (uid++) + "_" + Date.now().toString(36); }
+function row(o){ o=o||{}; return {id:nid(), fixed:!!o.fixed, client:o.client||"", site:o.site||"", billDay:o.billDay||"", req:o.req||"", tax:o.tax||"", total:o.total||"", payDay:o.payDay||"", payAmt:o.payAmt||"", note:o.note||"", labor:o.labor||"", kind:o.kind||"other"}; }
+function num(v){ if(v===""||v===null||v===undefined) return 0; var n=Number(String(v).replace(/,/g,"")); return isNaN(n)?0:n; }
+function rowAmount(r){ var t=num(r.total); if(t!==0 || (r.total!==""&&r.total!==null&&r.total!==undefined)) return t; return num(r.req)+num(r.tax); }
+function fmt(n){ return n.toLocaleString("ja-JP"); }
+function reiwaLabel(mk){ var p=mk.split("-"); var y=Number(p[0]), m=Number(p[1]); return "令和"+(y-2018)+"年　"+m+"月分"; }
+
+/* ============ 10月（令和8年）シード ============ */
+function seedMonth(){
+  var pages = {};
+  pages.kokyo = [
+    row({fixed:true, client:"急病センター", billDay:"月末", total:925800}),
+    row({fixed:true, client:"谷山支所", billDay:"月末", total:1283333}),
+    row({fixed:true, client:"維新ふるさと館", billDay:"月末", total:693000}),
+    row({fixed:true, client:"交通局 分岐等", billDay:"月末", total:2108330}),
+    row({fixed:true, client:"鹿児島県環境検査センター", billDay:"月末", total:23100})
+  ];
+  pages.keibi = [
+    row({fixed:true, client:"交通局・バス", total:1155000}),
+    row({fixed:true, client:"鴨池ニュータウン", total:1559708}),
+    row({fixed:true, client:"山下分庁舎", total:724166}),
+    row({fixed:true, client:"警備（明細ページ分）", total:2760243})
+  ];
+  pages.seiso = [
+    row({fixed:true, client:"横水ハウス不動産"}),
+    row({fixed:true, client:"本山不動産"}),
+    row({fixed:true, client:"（株）燈火"}),
+    row({client:"その他（10月分残り）", total:4769593})
+  ];
+  pages.eisei = [
+    row({fixed:true, client:"福来園", total:17930}),
+    row({fixed:true, client:"マルヤ北のエース", total:16500}),
+    row({fixed:true, client:"群陣", total:11000}),
+    row({fixed:true, client:"九州総菜", total:6050}),
+    row({fixed:true, client:"カフェノリエム", total:4400}),
+    row({fixed:true, client:"大山商店", total:22000}),
+    row({fixed:true, client:"ちょうちょ家", total:11000}),
+    row({fixed:true, client:"合人社", site:"増圧ポンプ", total:9900}),
+    row({fixed:true, client:"福徳ビル", site:"空気環境測定"})
+  ];
+  var teikiNames = ["トヨタカローラ鹿児島（株）","近代産業","（株）国土技術コンサルタンツ","十字屋","シルクイン鹿児島","合人社計画研究所","諏訪ビル","（有）崇徳商事ペガサス","ラッキー社","原口商事","谷川ビル","福徳ビル","松村ビル","ニュー西野ビル","南洲整形外科","潮風園","キョーワ","健翔会病院","池田製茶","ランドメンテナンス","大徳興業（薩来園）","たけのはし大山医院","マルヤガーデン","シーレックス","弘友ハウス福来園","宮崎総合レジャー","鹿児島相互信用金庫","ジャスマック","サンリョー","ビルム","横水ハウス不動産"];
+  var teikiP = {}, ti;
+  for(ti=1; ti<=11; ti++) teikiP[ti]=[];
+  /* ページ振り分けが判明している行はないため、実名行はすべて1枚目に置く（推測で振り分けない） */
+  teikiP[1] = teikiNames.map(function(n){ return row({fixed:true, client:n}); });
+  teikiP[1].push(row({client:"その他（10月分残り）", total:21290241, note:"明細ページ小計の合計は集計より¥200多い。集計の数字を正として登録"}));
+  pages.shunko = [
+    row({fixed:true, client:"竣工清掃（10月・1ページ目分）", total:725721}),
+    row({fixed:true, client:"竣工清掃（10月・2ページ目分）", total:4233185})
+  ];
+  var haikiA = {}, haikiB = {}, i;
+  for(i=1;i<=9;i++) haikiA[i]=[];
+  for(i=1;i<=4;i++) haikiB[i]=[];
+  haikiA[1] = [ row({client:"その他（10月分残り）", total:10120586, note:"一般廃棄物／ゴミ袋・ステッカーの内訳は未入力。合計のみ"}) ];
+  var reform = {1:[], 2:[]};
+  return { prev:Object.assign({}, PREV_SEED), pages:pages, haikiA:haikiA, haikiB:haikiB, teikiP:teikiP, reform:reform };
+}
+function blankMonthFrom(src){
+  function blankRows(rows){ return (rows||[]).filter(function(r){return r.fixed;}).map(function(r){ var n=row({fixed:true, client:r.client, site:r.site, billDay:r.billDay, kind:r.kind}); return n; }); }
+  var pages={}, haikiA={}, haikiB={}, teikiP={}, i;
+  CATS.forEach(function(c){ if(c.key!=="haiki" && c.key!=="teiki") pages[c.key]=blankRows(src.pages[c.key]); });
+  for(i=1;i<=9;i++) haikiA[i]=blankRows(src.haikiA[i]);
+  for(i=1;i<=4;i++) haikiB[i]=blankRows(src.haikiB[i]);
+  for(i=1;i<=11;i++) teikiP[i]=blankRows(src.teikiP ? src.teikiP[i] : []);
+  var reform={1:[],2:[]};
+  [1,2].forEach(function(p){ ((src.reform||{})[p]||[]).forEach(function(r){ reform[p].push(reformRow({client:r.client, site:r.site, billDay:r.billDay, subs:(r.subs||[]).map(function(s){ return {name:s.name, amt:""}; })})); }); });
+  return { prev:Object.assign({}, src.prev), pages:pages, haikiA:haikiA, haikiB:haikiB, teikiP:teikiP, reform:reform };
+}
+function reformRow(o){ o=o||{}; var subs=(o.subs&&o.subs.length)? o.subs.map(function(s){ return {name:s.name||"", amt:s.amt||""}; }) : [{name:"", amt:""}];
+  return {id:nid(), client:o.client||"", site:o.site||"", billDay:o.billDay||"", gen:o.gen||"", subs:subs, check:o.check||"", note:o.note||""}; }
+function reformSubTotal(r){ return (r.subs||[]).reduce(function(s,x){ return s+num(x.amt); },0); }
+function reformTotals(m){
+  var gen=0, sub=0, unchecked=0, count=0;
+  [1,2].forEach(function(p){ (((m||{}).reform||{})[p]||[]).forEach(function(r){
+    var st=reformSubTotal(r);
+    if(r.client||r.site||r.gen||st){ count++; if(!r.check) unchecked++; }
+    gen+=num(r.gen); sub+=st;
+  }); });
+  return {gen:gen, sub:sub, diff:gen-sub, unchecked:unchecked, count:count};
+}
+function reformMaxSubs(m){ var mx=1; [1,2].forEach(function(p){ (((m||{}).reform||{})[p]||[]).forEach(function(r){ mx=Math.max(mx,(r.subs||[]).length); }); }); return mx; }
+
+/* ============ 集計ロジック（純粋関数） ============ */
+function sumRows(rows){ return (rows||[]).reduce(function(s,r){ return s+rowAmount(r); },0); }
+function laborSum(rows){ return (rows||[]).reduce(function(s,r){ return s+num(r.labor); },0); }
+function haikiSubTotals(m){
+  var a=0,b=0,i;
+  for(i=1;i<=9;i++) a+=sumRows(m.haikiA[i]);
+  for(i=1;i<=4;i++) b+=sumRows(m.haikiB[i]);
+  return {a:a, b:b, total:a+b};
+}
+function haikiLabor(m){
+  var s=0,i;
+  for(i=1;i<=9;i++) s+=laborSum(m.haikiA[i]);
+  for(i=1;i<=4;i++) s+=laborSum(m.haikiB[i]);
+  return s;
+}
+var TEIKI_PAGES = 11;
+function teikiTotal(m){ var s=0; for(var i=1;i<=TEIKI_PAGES;i++) s+=sumRows(m.teikiP ? m.teikiP[i] : []); return s; }
+function teikiLabor(m){ var s=0; for(var i=1;i<=TEIKI_PAGES;i++) s+=laborSum(m.teikiP ? m.teikiP[i] : []); return s; }
+function categoryTotal(m, key){
+  if(key==="haiki") return haikiSubTotals(m).total;
+  if(key==="teiki") return teikiTotal(m);
+  if(key==="seiso") return sumRows(m.pages.seiso) + reformTotals(m).gen; /* リフォーム（元請請求）はリフォームチェックからリンク */
+  return sumRows(m.pages[key]);
+}
+function categoryLabor(m, key){
+  if(key==="haiki") return haikiLabor(m);
+  if(key==="teiki") return teikiLabor(m);
+  return laborSum(m.pages[key]);
+}
+function grandTotal(m){ return CATS.reduce(function(s,c){ return s+categoryTotal(m,c.key); },0); }
+function prevTotal(m){ return CATS.reduce(function(s,c){ return s+num(m.prev[c.key]); },0); }
+function seisoBreakdown(m){
+  var reform = reformTotals(m).gen;          /* リフォームチェックの元請請求合計とリンク */
+  var other = sumRows(m.pages.seiso);         /* リフォーム以外の清掃 */
+  return {reform:reform, other:other, total:reform+other};
+}
+function allRowsFlat(m){
+  var out=[];
+  CATS.forEach(function(c){
+    if(c.key==="haiki"){
+      for(var i=1;i<=9;i++) (m.haikiA[i]||[]).forEach(function(r){ out.push({cat:"廃棄事業部（一般廃棄物 "+i+"枚目）", r:r}); });
+      for(var j=1;j<=4;j++) (m.haikiB[j]||[]).forEach(function(r){ out.push({cat:"廃棄事業部（ゴミ袋とステッカー "+j+"枚目）", r:r}); });
+    } else if(c.key==="teiki"){
+      for(var t=1;t<=TEIKI_PAGES;t++) ((m.teikiP||{})[t]||[]).forEach(function(r){ out.push({cat:"定期清掃（"+t+"枚目）", r:r}); });
+    } else {
+      (m.pages[c.key]||[]).forEach(function(r){ out.push({cat:c.name, r:r}); });
+    }
+  });
+  return out;
+}
+function lossRows(m){
+  return allRowsFlat(m).filter(function(x){ return num(x.r.labor)>0 && (rowAmount(x.r)-num(x.r.labor))<0; })
+    .sort(function(a,b){ return (rowAmount(a.r)-num(a.r.labor))-(rowAmount(b.r)-num(b.r.labor)); });
+}
+</script>
+<script>
+"use strict";
+/* ============ 状態管理 ============ */
+function normalizeMonth(m){
+  if(!m) return seedMonth();
+  if(!m.pages) m.pages={};
+  CATS.forEach(function(c){ if(c.key!=="haiki"&&c.key!=="teiki"&&!m.pages[c.key]) m.pages[c.key]=[]; });
+  if(!m.haikiA){ m.haikiA={}; for(var i=1;i<=9;i++) m.haikiA[i]=[]; }
+  if(!m.haikiB){ m.haikiB={}; for(var j=1;j<=4;j++) m.haikiB[j]=[]; }
+  if(!m.teikiP){ m.teikiP={}; for(var t=1;t<=TEIKI_PAGES;t++) m.teikiP[t]=[]; }
+  if(!m.reform) m.reform={1:[],2:[]};
+  if(!m.prev) m.prev=Object.assign({}, PREV_SEED);
+  return m;
+}
+function loadState(){
+  try{ var raw=localStorage.getItem(LS_KEY); if(raw){ var s=JSON.parse(raw); Object.keys(s.months||{}).forEach(function(k){ s.months[k]=normalizeMonth(s.months[k]); }); if(s.months[s.current]) return s; } }catch(e){}
+  var st={ months:{}, current:"2026-10" };
+  st.months["2026-10"]=seedMonth();
+  return st;
+}
+var state = loadState();
+var view = { tab:"summary", haikiPage:"A1", teikiPage:1, reformPage:1, photo:false };
+function M(){ return state.months[state.current]; }
+function save(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){} }
+function monthKeys(){ return Object.keys(state.months).sort(); }
+function addMonthKey(mk, delta){ var p=mk.split("-"); var d=new Date(Number(p[0]), Number(p[1])-1+delta, 1); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"); }
+
+/* ============ 行スコープ解決 ============ */
+function rowsRef(scope){
+  var m=M();
+  if(CATS.some(function(c){return c.key===scope;})) return m.pages[scope];
+  var mt;
+  if(mt=scope.match(/^haikiA(\d)$/)) return m.haikiA[Number(mt[1])];
+  if(mt=scope.match(/^haikiB(\d)$/)) return m.haikiB[Number(mt[1])];
+  if(mt=scope.match(/^teiki(\d+)$/)) return m.teikiP[Number(mt[1])];
+  if(mt=scope.match(/^reform(\d)$/)) return m.reform[Number(mt[1])];
+  return [];
+}
+function findRow(scope, id){ var rs=rowsRef(scope); for(var i=0;i<rs.length;i++) if(rs[i].id===id) return rs[i]; return null; }
+function esc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;"); }
+
+/* ============ 写真（IndexedDB・自動読み取りなし） ============ */
+var photoURL = null;
+function idbOpen(){ return new Promise(function(res,rej){ var rq=indexedDB.open("uriage-photos",1); rq.onupgradeneeded=function(){ rq.result.createObjectStore("photos"); }; rq.onsuccess=function(){ res(rq.result); }; rq.onerror=function(){ rej(rq.error); }; }); }
+function photoKey(scope){ return state.current+"|"+scope; }
+function photoSave(scope, blob){ return idbOpen().then(function(db){ return new Promise(function(res,rej){ var tx=db.transaction("photos","readwrite"); tx.objectStore("photos").put(blob, photoKey(scope)); tx.oncomplete=res; tx.onerror=function(){rej(tx.error);}; }); }); }
+function photoLoad(scope){ return idbOpen().then(function(db){ return new Promise(function(res,rej){ var rq=db.transaction("photos").objectStore("photos").get(photoKey(scope)); rq.onsuccess=function(){ res(rq.result||null); }; rq.onerror=function(){ rej(rq.error); }; }); }).catch(function(){ return null; }); }
+function refreshPhoto(scope){
+  var panel=document.getElementById("photoPanel"); if(!panel) return;
+  photoLoad(scope).then(function(blob){
+    if(photoURL){ URL.revokeObjectURL(photoURL); photoURL=null; }
+    if(blob){ photoURL=URL.createObjectURL(blob); panel.innerHTML='<div style="font-size:12px;margin-bottom:6px;">添付した台帳写真（自動読み取りはありません。見ながら右のシートに入力してください）</div><img src="'+photoURL+'" alt="台帳写真">'; }
+    else panel.innerHTML='<div style="font-size:12px;">写真は未添付です。「写真を添付」から選んでください。</div>';
+  });
+}
+
+/* ============ 明細シート描画 ============ */
+var DAY_CHIPS=["月末","10日","20日"];
+function detailSheetHTML(deptName, scope, rows, totalLabel){
+  var h='<div class="sheet"><div class="sheet-head"><div><div class="dept">'+esc(deptName)+'</div><div class="company">九州建物管理サービス</div></div><div class="ym">'+reiwaLabel(state.current)+'</div></div>';
+  h+='<table class="ledger"><thead><tr><th style="width:34px;">備</th><th>取引先</th><th>現場名</th><th style="width:110px;">請求日</th><th style="width:90px;">請求額</th><th style="width:70px;">消費税</th><th style="width:100px;">合計</th><th style="width:80px;">入金日</th><th style="width:90px;">入金額</th><th style="width:90px;">出面給料</th><th>備考</th><th class="no-print" style="width:44px;">操作</th></tr></thead><tbody>';
+  rows.forEach(function(r, idx){
+    var loss = num(r.labor)>0 && (rowAmount(r)-num(r.labor))<0;
+    h+='<tr class="'+(loss?"loss-row":"")+'"><td class="ctr">'+(idx+1)+'</td>'
+      +'<td><input type="text" data-scope="'+scope+'" data-id="'+r.id+'" data-field="client" value="'+esc(r.client)+'"></td>'
+      +'<td><input type="text" data-scope="'+scope+'" data-id="'+r.id+'" data-field="site" value="'+esc(r.site)+'"></td>'
+      +'<td><input type="text" data-scope="'+scope+'" data-id="'+r.id+'" data-field="billDay" value="'+esc(r.billDay)+'" placeholder="月末など"><div class="no-print">'
+      + DAY_CHIPS.map(function(d){ return '<button class="chip'+(r.billDay===d?" on":"")+'" data-act="chip-day" data-scope="'+scope+'" data-id="'+r.id+'" data-val="'+d+'">'+d+'</button>'; }).join("") +'</div></td>'
+      +'<td><input type="number" class="num-in" data-scope="'+scope+'" data-id="'+r.id+'" data-field="req" value="'+esc(r.req)+'"></td>'
+      +'<td><input type="number" class="num-in" data-scope="'+scope+'" data-id="'+r.id+'" data-field="tax" value="'+esc(r.tax)+'"></td>'
+      +'<td><input type="number" class="num-in" data-scope="'+scope+'" data-id="'+r.id+'" data-field="total" value="'+esc(r.total)+'"></td>'
+      +'<td><input type="text" data-scope="'+scope+'" data-id="'+r.id+'" data-field="payDay" value="'+esc(r.payDay)+'"></td>'
+      +'<td><input type="number" class="num-in" data-scope="'+scope+'" data-id="'+r.id+'" data-field="payAmt" value="'+esc(r.payAmt)+'"></td>'
+      +'<td><input type="number" class="num-in" data-scope="'+scope+'" data-id="'+r.id+'" data-field="labor" value="'+esc(r.labor)+'"></td>'
+      +'<td><input type="text" data-scope="'+scope+'" data-id="'+r.id+'" data-field="note" value="'+esc(r.note)+'"></td>'
+      +'<td class="no-print ctr"><button class="mini-btn danger" data-act="del-row" data-scope="'+scope+'" data-id="'+r.id+'">削除</button></td></tr>';
+  });
+  h+='<tr class="total-row"><td></td><td colspan="5">'+esc(totalLabel||"合計")+'</td><td class="num">'+fmt(sumRows(rows))+'</td><td></td><td class="num">'+fmt(rows.reduce(function(s,r){return s+num(r.payAmt);},0))+'</td><td class="num">'+fmt(laborSum(rows))+'</td><td colspan="2"></td></tr>';
+  h+='</tbody></table></div>';
+  return h;
+}
+function sheetToolbar(scope, extra){
+  return '<div class="toolbar no-print"><button data-act="add-row" data-scope="'+scope+'">＋ 行を追加</button>'
+    +'<button data-act="toggle-photo" data-scope="'+scope+'">写真を見ながら入力</button>'
+    +'<label style="font-size:13px;">写真を添付 <input type="file" accept="image/*" data-photo-input="'+scope+'"></label>'
+    +(extra||"")+'</div>'
+    +'<div class="photo-flex"><div class="photo-panel no-print'+(view.photo?"":" hidden")+'" id="photoPanel"></div>'
+    +"__SHEET__</div>";
+}
+function wrapSheet(scope, deptName, rows, totalLabel, extra){
+  return sheetToolbar(scope, extra).replace("__SHEET__", detailSheetHTML(deptName, scope, rows, totalLabel));
+}
+
+/* ============ 集計 ============ */
+function summaryHTML(){
+  var m=M(), gt=grandTotal(m), pt=prevTotal(m);
+  var h='<div class="sheet"><div class="sheet-head"><div><div class="dept">売上集計</div><div class="company">九州建物管理サービス</div></div><div class="ym">'+reiwaLabel(state.current)+'</div></div>';
+  h+='<table class="ledger"><thead><tr><th>部門・取引先</th><th style="width:150px;">当月</th><th style="width:150px;">前年度（入力可）</th><th style="width:130px;">増減</th></tr></thead><tbody>';
+  function prevInput(key){ return '<input type="number" class="num-in" data-prev="'+key+'" value="'+esc(m.prev[key])+'">'; }
+  function catRow(c, linked){
+    var t=categoryTotal(m,c.key), p=num(m.prev[c.key]);
+    return '<tr><td>'+c.name+(linked?' <span style="font-size:11px;">（明細からリンク）</span>':"")+'</td><td class="num">'+fmt(t)+'</td><td>'+prevInput(c.key)+'</td><td class="num">'+fmt(t-p)+'</td></tr>';
+  }
+  /* 公共ブロック */
+  m.pages.kokyo.forEach(function(r){ h+='<tr><td>　'+esc(r.client||"（名称なし）")+'（鹿児島市・'+esc(r.billDay||"月末")+'）</td><td class="num">'+fmt(rowAmount(r))+'</td><td></td><td></td></tr>'; });
+  var kt=categoryTotal(m,"kokyo"), kp=num(m.prev.kokyo);
+  h+='<tr class="subtotal-row"><td>公共機関受託業務</td><td class="num">'+fmt(kt)+'</td><td>'+prevInput("kokyo")+'</td><td class="num">'+fmt(kt-kp)+'</td></tr>';
+  /* 警備ブロック */
+  m.pages.keibi.forEach(function(r){ h+='<tr><td>　'+esc(r.client||"（名称なし）")+'</td><td class="num">'+fmt(rowAmount(r))+'</td><td></td><td></td></tr>'; });
+  var bt=categoryTotal(m,"keibi"), bp=num(m.prev.keibi);
+  h+='<tr class="subtotal-row"><td>警備合計</td><td class="num">'+fmt(bt)+'</td><td>'+prevInput("keibi")+'</td><td class="num">'+fmt(bt-bp)+'</td></tr>';
+  var sb=seisoBreakdown(m);
+  var st=categoryTotal(m,"seiso"), sp=num(m.prev.seiso);
+  h+='<tr><td>清掃（リフォーム ¥'+fmt(sb.reform)+' ／ リフォーム以外 ¥'+fmt(sb.other)+'）<span style="font-size:11px;">（リフォームはリフォームチェックからリンク）</span></td><td class="num">'+fmt(st)+'</td><td>'+prevInput("seiso")+'</td><td class="num">'+fmt(st-sp)+'</td></tr>';
+  h+=catRow(CATS[3], true);
+  h+=catRow(CATS[4], false);
+  h+=catRow(CATS[5], true);
+  h+=catRow(CATS[6], false);
+  h+='<tr class="grand-row"><td>売上合計</td><td class="num">'+fmt(gt)+'</td><td class="num">'+fmt(pt)+'</td><td class="num">'+fmt(gt-pt)+'</td></tr>';
+  h+='</tbody></table>';
+  h+='<p style="font-size:12px;">廃棄事業部・定期清掃・清掃のリフォーム分は明細ページからの自動リンクです（この画面では直接変えられません）。前年度の数字はこの表で直せます。</p></div>';
+  return h;
+}
+
+/* ============ 廃棄 ============ */
+function haikiHTML(){
+  var m=M(), sub=haikiSubTotals(m);
+  var h='<div class="haiki-head"><span>一般廃棄物合計 <b>¥'+fmt(sub.a)+'</b></span><span>ゴミ袋とステッカー合計 <b>¥'+fmt(sub.b)+'</b></span><span>廃棄事業部合計 <b>¥'+fmt(sub.total)+'</b></span><span style="font-size:12px;">＝ 集計にリンク中</span></div>';
+  h+='<div class="subtabs no-print">';
+  for(var i=1;i<=9;i++) h+='<button data-act="haiki-page" data-val="A'+i+'" class="'+(view.haikiPage==="A"+i?"active":"")+'">一般廃棄物 '+i+'枚目</button>';
+  for(var j=1;j<=4;j++) h+='<button data-act="haiki-page" data-val="B'+j+'" class="'+(view.haikiPage==="B"+j?"active":"")+'">ゴミ袋とステッカー '+j+'枚目</button>';
+  h+='</div>';
+  var scope="haiki"+view.haikiPage, rows=rowsRef(scope);
+  var label = view.haikiPage[0]==="A" ? "廃棄事業部（一般廃棄物 "+view.haikiPage.slice(1)+"枚目）" : "廃棄事業部（ゴミ袋とステッカー "+view.haikiPage.slice(1)+"枚目）";
+  return h + wrapSheet(scope, label, rows, label+" 小計");
+}
+
+/* ============ 定期清掃 ============ */
+function teikiHTML(){
+  var m=M();
+  var h='<div class="haiki-head"><span>定期清掃合計 <b>¥'+fmt(teikiTotal(m))+'</b></span><span style="font-size:12px;">＝ 集計にリンク中（ページ小計の合計）</span>';
+  for(var i=1;i<=TEIKI_PAGES;i++){ var s=sumRows(m.teikiP[i]); if(s) h+='<span style="font-size:12px;">'+i+'枚目 ¥'+fmt(s)+'</span>'; }
+  h+='</div>';
+  h+='<div class="subtabs no-print">';
+  for(var j=1;j<=TEIKI_PAGES;j++) h+='<button data-act="teiki-page" data-val="'+j+'" class="'+(view.teikiPage===j?"active":"")+'">定期清掃 '+j+'枚目</button>';
+  h+='</div>';
+  h+='<p class="note">実名行はページ振り分けが判明していないため1枚目にまとめてあります。実際の台帳ページに合わせて行を移動してください（行の追加・削除・金額入力はページごと）。</p>';
+  var scope="teiki"+view.teikiPage;
+  return h + wrapSheet(scope, "定期清掃 "+view.teikiPage+"枚目", rowsRef(scope), "定期清掃 "+view.teikiPage+"枚目 小計");
+}
+
+/* ============ リフォームチェック ============ */
+function reformHTML(){
+  var m=M(), rt=reformTotals(m), mx=reformMaxSubs(m);
+  var h='<div class="haiki-head"><span>元請請求合計 <b>¥'+fmt(rt.gen)+'</b></span><span>下請け請求合計 <b>¥'+fmt(rt.sub)+'</b></span><span>差額合計 <b>¥'+fmt(rt.diff)+'</b></span><span>未チェック <b>'+rt.unchecked+'件</b></span><span style="font-size:12px;">元請請求合計 ＝ 清掃・集計のリフォーム合計にリンク中</span></div>';
+  if(rt.unchecked>0) h+='<div class="warnbox"><b>未チェックが '+rt.unchecked+' 件あります。</b> 下請けの請求額とチェックしてください。</div>';
+  h+='<div class="subtabs no-print"><button data-act="reform-page" data-val="1" class="'+(view.reformPage===1?"active":"")+'">清掃 1枚目</button><button data-act="reform-page" data-val="2" class="'+(view.reformPage===2?"active":"")+'">清掃 2枚目</button></div>';
+  h+='<p class="note">清掃 1枚目・2枚目を取り込むと、その月のリフォーム案件がここに一覧になります。1件ごとに下請け業者は横並びで追加できます（列の並びは雛形が届いたら合わせます）。10月分は案件データ未入力です。</p>';
+  var scope="reform"+view.reformPage, rows=rowsRef(scope);
+  var s='<div class="sheet"><div class="sheet-head"><div><div class="dept">リフォームチェック（清掃 '+view.reformPage+'枚目）</div><div class="company">九州建物管理サービス</div></div><div class="ym">'+reiwaLabel(state.current)+'</div></div>';
+  s+='<table class="ledger"><thead><tr><th>取引先</th><th>現場名</th><th style="width:70px;">請求日</th><th style="width:100px;">元請請求額</th>';
+  for(var k=0;k<mx;k++) s+='<th>下請け業者'+(k+1)+'</th><th style="width:95px;">下請け請求額'+(k+1)+'</th>';
+  s+='<th style="width:100px;">下請け合計</th><th style="width:95px;">差額</th><th style="width:210px;">チェック</th><th>備考</th><th class="no-print" style="width:90px;">操作</th></tr></thead><tbody>';
+  rows.forEach(function(r){
+    var st=reformSubTotal(r), diff=num(r.gen)-st;
+    s+='<tr><td><input type="text" data-scope="'+scope+'" data-id="'+r.id+'" data-field="client" value="'+esc(r.client)+'"></td>'
+      +'<td><input type="text" data-scope="'+scope+'" data-id="'+r.id+'" data-field="site" value="'+esc(r.site)+'"></td>'
+      +'<td><input type="text" data-scope="'+scope+'" data-id="'+r.id+'" data-field="billDay" value="'+esc(r.billDay)+'"></td>'
+      +'<td><input type="number" class="num-in" data-scope="'+scope+'" data-id="'+r.id+'" data-field="gen" value="'+esc(r.gen)+'"></td>';
+    for(var k2=0;k2<mx;k2++){ var sub=r.subs[k2]||{name:"",amt:""};
+      s+='<td><input type="text" data-scope="'+scope+'" data-id="'+r.id+'" data-field="subName'+k2+'" value="'+esc(sub.name)+'"></td>'
+        +'<td><input type="number" class="num-in" data-scope="'+scope+'" data-id="'+r.id+'" data-field="subAmt'+k2+'" value="'+esc(sub.amt)+'"></td>'; }
+    s+='<td class="num">'+fmt(st)+'</td><td class="num">'+fmt(diff)+'</td>'
+      +'<td class="no-print"><button class="chip'+(r.check===""?" on":"")+'" data-act="check" data-scope="'+scope+'" data-id="'+r.id+'" data-val="">未チェック</button>'
+      +'<button class="chip'+(r.check==="ok"?" on":"")+'" data-act="check" data-scope="'+scope+'" data-id="'+r.id+'" data-val="ok">チェック済み</button>'
+      +'<button class="chip'+(r.check==="ng"?" on":"")+'" data-act="check" data-scope="'+scope+'" data-id="'+r.id+'" data-val="ng">金額が合わない</button></td>'
+      +'<td class="ctr" style="display:none;"></td>'
+      +'<td><input type="text" data-scope="'+scope+'" data-id="'+r.id+'" data-field="note" value="'+esc(r.note)+'"></td>'
+      +'<td class="no-print ctr"><button class="mini-btn" data-act="add-sub" data-scope="'+scope+'" data-id="'+r.id+'">＋業者</button><button class="mini-btn danger" data-act="del-reform" data-scope="'+scope+'" data-id="'+r.id+'">削除</button></td></tr>';
+  });
+  s+='<tr class="total-row"><td colspan="3">合計</td><td class="num">'+fmt(rt.gen)+'</td>';
+  for(var k3=0;k3<mx;k3++) s+='<td></td><td></td>';
+  s+='<td class="num">'+fmt(rt.sub)+'</td><td class="num">'+fmt(rt.diff)+'</td><td colspan="3"></td></tr></tbody></table></div>';
+  var tb='<div class="toolbar no-print"><button data-act="add-reform" data-scope="'+scope+'">＋ 案件を追加</button><button data-act="toggle-photo" data-scope="'+scope+'">写真を見ながら入力</button><label style="font-size:13px;">写真を添付 <input type="file" accept="image/*" data-photo-input="'+scope+'"></label></div>'
+    +'<div class="photo-flex"><div class="photo-panel no-print'+(view.photo?"":" hidden")+'" id="photoPanel"></div>'+s+'</div>';
+  return h+tb;
+}
+
+/* ============ 赤字現場・データ ============ */
+function lossHTML(){
+  var m=M(), losses=lossRows(m);
+  var h='<div class="sheet"><div class="sheet-head"><div><div class="dept">赤字現場</div><div class="company">売上 − 出面給料 がマイナスの現場（出面給料を入れた行だけ）</div></div><div class="ym">'+reiwaLabel(state.current)+'</div></div>';
+  h+='<table class="ledger loss-list"><thead><tr><th>部門</th><th>取引先</th><th>現場名</th><th>売上</th><th>出面給料</th><th>差額</th></tr></thead><tbody>';
+  if(!losses.length) h+='<tr><td colspan="6" class="ctr">赤字現場はありません（または出面給料が未入力です）</td></tr>';
+  losses.forEach(function(x){ var a=rowAmount(x.r), l=num(x.r.labor); h+='<tr><td>'+esc(x.cat)+'</td><td>'+esc(x.r.client||"（名称なし）")+'</td><td>'+esc(x.r.site)+'</td><td class="num">'+fmt(a)+'</td><td class="num">'+fmt(l)+'</td><td class="num neg">'+fmt(a-l)+'</td></tr>'; });
+  var totA=CATS.reduce(function(s,c){return s+categoryTotal(m,c.key);},0), totL=CATS.reduce(function(s,c){return s+categoryLabor(m,c.key);},0);
+  h+='<tr class="total-row"><td colspan="3">全体合計</td><td class="num">'+fmt(totA)+'</td><td class="num">'+fmt(totL)+'</td><td class="num">'+fmt(totA-totL)+'</td></tr>';
+  h+='</tbody></table></div>';
+  return h;
+}
+function dataHTML(){
+  return '<div class="warnbox"><b>別のPCで見るには：</b> このアプリのデータはブラウザごと（端末ごと）に保存されます。①このPCで「バックアップ書き出し」→ ②ファイル（USB・メール・Driveなど）で別のPCへ → ③別のPCでこのページを開いて「バックアップ読み込み」。これで同じ内容が見られます。</div>'
+  +'<div class="toolbar no-print" style="flex-direction:column;align-items:flex-start;gap:12px;">'
+  +'<div><button data-act="export-json" class="primary">バックアップ書き出し（全データ JSON）</button> <button data-act="export-csv">今月のCSV書き出し</button></div>'
+  +'<div><label>バックアップ読み込み（JSON） <input type="file" accept=".json,application/json" id="importJson"></label></div>'
+  +'<div><button data-act="delete-month" class="mini-btn danger">この月を削除</button></div>'
+  +'</div>';
+}
+
+/* ============ 描画 ============ */
+var TABS=[["summary","集計"],["kokyo","公共機関"],["keibi","警備"],["seiso","清掃"],["reform","リフォームチェック"],["haiki","廃棄"],["eisei","衛生設備"],["teiki","定期清掃"],["shunko","竣工清掃"],["loss","赤字現場"],["data","データ"]];
+function render(){
+  var sel=document.getElementById("monthSelect");
+  sel.innerHTML=monthKeys().map(function(k){ return '<option value="'+k+'"'+(k===state.current?" selected":"")+'>'+k.replace("-","年")+"月（"+reiwaLabel(k)+"）</option>"; }).join("");
+  document.getElementById("tabs").innerHTML=TABS.map(function(t){ return '<button data-tab="'+t[0]+'" class="'+(view.tab===t[0]?"active":"")+'">'+t[1]+'</button>'; }).join("");
+  var main=document.getElementById("main"), scopeForPhoto=null;
+  if(view.tab==="summary") main.innerHTML=summaryHTML();
+  else if(view.tab==="haiki"){ main.innerHTML=haikiHTML(); scopeForPhoto="haiki"+view.haikiPage; }
+  else if(view.tab==="teiki"){ main.innerHTML=teikiHTML(); scopeForPhoto="teiki"+view.teikiPage; }
+  else if(view.tab==="reform"){ main.innerHTML=reformHTML(); scopeForPhoto="reform"+view.reformPage; }
+  else if(view.tab==="loss") main.innerHTML=lossHTML();
+  else if(view.tab==="data") main.innerHTML=dataHTML();
+  else { var c=CATS.filter(function(x){return x.key===view.tab;})[0]; var extra="";
+    if(view.tab==="seiso"){ var sb=seisoBreakdown(M()); extra='<span style="font-size:13px;">リフォーム合計 ¥'+fmt(sb.reform)+'（リフォームチェックからリンク）／ リフォーム以外の清掃 ¥'+fmt(sb.other)+'</span>'; }
+    main.innerHTML=wrapSheet(view.tab, c.name, rowsRef(view.tab), c.name+" 合計", extra); scopeForPhoto=view.tab; }
+  if(view.photo && scopeForPhoto) refreshPhoto(scopeForPhoto);
+}
+document.getElementById("tabs").addEventListener("click", function(e){ var b=e.target.closest("[data-tab]"); if(b){ view.tab=b.getAttribute("data-tab"); view.photo=false; render(); } });
+document.getElementById("monthSelect").addEventListener("change", function(e){ state.current=e.target.value; save(); view.photo=false; render(); });
+document.getElementById("prevMonth").addEventListener("click", function(){ var ks=monthKeys(), i=ks.indexOf(state.current); if(i>0){ state.current=ks[i-1]; save(); render(); } });
+document.getElementById("nextMonth").addEventListener("click", function(){ var ks=monthKeys(), i=ks.indexOf(state.current); if(i<ks.length-1){ state.current=ks[i+1]; save(); render(); } });
+document.getElementById("newMonth").addEventListener("click", function(){
+  var mk=prompt("新しい月を入力してください（例：2026-11）", addMonthKey(state.current,1)); if(!mk) return;
+  if(!/^\d{4}-\d{2}$/.test(mk)){ alert("YYYY-MM の形で入力してください"); return; }
+  if(state.months[mk]){ state.current=mk; } else { state.months[mk]=blankMonthFrom(M()); state.current=mk; }
+  save(); render();
+});
+document.getElementById("copyPrev").addEventListener("click", function(){
+  var mk=addMonthKey(state.current,1);
+  if(state.months[mk] && !confirm(mk+" は既にあります。固定行だけの新しい内容で上書きしますか？")) return;
+  state.months[mk]=blankMonthFrom(M()); state.current=mk; save(); render();
+  alert(mk+" を前月の固定行コピーで作りました（金額は空欄、リフォームのチェックはリセット済み）");
+});
+document.getElementById("printBtn").addEventListener("click", function(){ window.print(); });
+
+var mainEl=document.getElementById("main");
+mainEl.addEventListener("input", function(e){
+  var el=e.target;
+  if(el.hasAttribute("data-photo-input")) return;
+  if(el.hasAttribute("data-prev")){ M().prev[el.getAttribute("data-prev")]=el.value; save(); return; }
+  var scope=el.getAttribute("data-scope"), id=el.getAttribute("data-id"), f=el.getAttribute("data-field");
+  if(!scope||!id||!f) return;
+  var r=findRow(scope,id); if(!r) return;
+  var sm=f.match(/^sub(Name|Amt)(\d+)$/);
+  if(sm){ var idx=Number(sm[2]); while(r.subs.length<=idx) r.subs.push({name:"",amt:""}); if(sm[1]==="Name") r.subs[idx].name=el.value; else r.subs[idx].amt=el.value; }
+  else r[f]=el.value;
+  save();
+});
+mainEl.addEventListener("change", function(e){
+  var el=e.target;
+  if(el.hasAttribute("data-photo-input")){
+    var scope=el.getAttribute("data-photo-input"), file=el.files&&el.files[0];
+    if(file){ photoSave(scope, file).then(function(){ view.photo=true; render(); }); }
+    return;
+  }
+  if(el.id==="importJson"){
+    var f2=el.files&&el.files[0]; if(!f2) return;
+    var rd=new FileReader();
+    rd.onload=function(){ try{ var s=JSON.parse(rd.result); if(!s.months) throw new Error("bad"); Object.keys(s.months).forEach(function(k){ s.months[k]=normalizeMonth(s.months[k]); }); state=s; save(); render(); alert("バックアップを読み込みました"); }catch(err){ alert("読み込めませんでした（JSONバックアップファイルを選んでください）"); } };
+    rd.readAsText(f2); return;
+  }
+  if(el.hasAttribute("data-scope")||el.hasAttribute("data-prev")) render();
+});
+mainEl.addEventListener("click", function(e){
+  var b=e.target.closest("[data-act]"); if(!b) return;
+  var act=b.getAttribute("data-act"), scope=b.getAttribute("data-scope"), id=b.getAttribute("data-id");
+  if(act==="haiki-page"){ view.haikiPage=b.getAttribute("data-val"); view.photo=false; render(); return; }
+  if(act==="teiki-page"){ view.teikiPage=Number(b.getAttribute("data-val")); view.photo=false; render(); return; }
+  if(act==="reform-page"){ view.reformPage=Number(b.getAttribute("data-val")); view.photo=false; render(); return; }
+  if(act==="toggle-photo"){ view.photo=!view.photo; render(); return; }
+  if(act==="add-row"){ rowsRef(scope).push(row({})); save(); render(); return; }
+  if(act==="del-row"){ var rs=rowsRef(scope); var i=rs.findIndex(function(r){return r.id===id;}); if(i>=0){ rs.splice(i,1); save(); render(); } return; }
+  if(act==="chip-day"){ var r=findRow(scope,id); if(r){ r.billDay=b.getAttribute("data-val"); save(); render(); } return; }
+  if(act==="check"){ var r2=findRow(scope,id); if(r2){ r2.check=b.getAttribute("data-val"); save(); render(); } return; }
+  if(act==="add-sub"){ var r3=findRow(scope,id); if(r3){ r3.subs.push({name:"",amt:""}); save(); render(); } return; }
+  if(act==="add-reform"){ rowsRef(scope).push(reformRow({})); save(); render(); return; }
+  if(act==="del-reform"){ var rs2=rowsRef(scope); var j=rs2.findIndex(function(r){return r.id===id;}); if(j>=0){ rs2.splice(j,1); save(); render(); } return; }
+  if(act==="export-json"){ download("uriage-backup-"+state.current+".json", JSON.stringify(state,null,1), "application/json"); return; }
+  if(act==="export-csv"){ download("uriage-"+state.current+".csv", monthCSV(), "text/csv"); return; }
+  if(act==="delete-month"){ if(confirm(state.current+" を削除しますか？")){ delete state.months[state.current]; var ks=monthKeys(); state.current=ks[ks.length-1]||"2026-10"; if(!state.months[state.current]) state.months[state.current]=seedMonth(); save(); render(); } return; }
+});
+function download(name, content, type){
+  var blob=new Blob(["\ufeff"+content], {type:type+";charset=utf-8"});
+  var a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
+}
+function monthCSV(){
+  var lines=["部門,取引先,現場名,請求日,請求額,消費税,合計,入金日,入金額,出面給料,備考"];
+  function q(v){ return '"'+String(v==null?"":v).replace(/"/g,'""')+'"'; }
+  allRowsFlat(M()).forEach(function(x){ var r=x.r; lines.push([q(x.cat),q(r.client),q(r.site),q(r.billDay),num(r.req),num(r.tax),rowAmount(r),q(r.payDay),num(r.payAmt),num(r.labor),q(r.note)].join(",")); });
+  var rt=reformTotals(M());
+  lines.push(["リフォームチェック元請合計","","","","","",rt.gen,"","","",""].join(","));
+  lines.push(["リフォームチェック下請け合計","","","","","",rt.sub,"","","",""].join(","));
+  return lines.join("\r\n");
+}
+window.__APP__={ get state(){ return state; }, seedMonth:seedMonth, categoryTotal:categoryTotal, grandTotal:grandTotal, prevTotal:prevTotal, haikiSubTotals:haikiSubTotals, teikiTotal:teikiTotal, reformTotals:reformTotals, seisoBreakdown:seisoBreakdown, blankMonthFrom:blankMonthFrom, lossRows:lossRows };
+save();
+render();
+</script>
+</body>
+</html>
